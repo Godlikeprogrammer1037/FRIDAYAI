@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>F.R.I.D.A.Y — Stark Industries AI | Neural Interface</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --red: #ff2244;
+    --orange: #ff6b00;
+    --green: #00ff88;
+    --yellow: #ffcc00;
+    --bg: #020a0f;
+    --panel: rgba(0,20,35,0.85);
+    --border: rgba(0,245,255,0.25);
+    --text: #a8d8e8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    position: relative;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* Grid background */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-rows: 56px 1fr 120px;
+    grid-template-columns: 220px 1fr 260px;
+    height: 100vh;
+    gap: 6px;
+    padding: 6px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ═══ HEADER ═══ */
+  .header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    background: rgba(0,10,20,0.9);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--cyan);
+    letter-spacing: 8px;
+    text-shadow: 0 0 20px var(--cyan), 0 0 40px var(--cyan);
+  }
+
+  .logo span {
+    color: var(--red);
+    text-shadow: 0 0 20px var(--red);
+  }
+
+  .header-center {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .status-badge {
+    font-size: 10px;
+    letter-spacing: 2px;
+    padding: 3px 10px;
+    border: 1px solid var(--green);
+    color: var(--green);
+    border-radius: 2px;
+    animation: pulse-green 2s infinite;
+    text-shadow: 0 0 8px var(--green);
+  }
+
+  @keyframes pulse-green {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .clock {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    color: var(--cyan);
+    letter-spacing: 3px;
+  }
+
+  .threat-level {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--orange);
+    text-shadow: 0 0 8px var(--orange);
+  }
+
+  /* ═══ LEFT PANEL ═══ */
+  .left-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(4px);
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  .panel-title {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    text-shadow: 0 0 8px var(--cyan);
+  }
+
+  /* System Vitals */
+  .vital-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .vital-label { font-size: 9px; color: #668; letter-spacing: 1px; }
+  .vital-value { font-size: 11px; color: var(--green); text-shadow: 0 0 6px var(--green); }
+
+  .bar-container {
+    height: 3px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 2px;
+    margin-bottom: 8px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    box-shadow: 0 0 6px var(--cyan);
+    transition: width 1s ease;
+  }
+
+  /* Intel Feed */
+  .intel-item {
+    font-size: 9px;
+    color: #7a9eb0;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    line-height: 1.4;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+
+  .intel-item:hover { color: var(--cyan); }
+
+  .intel-tag {
+    display: inline-block;
+    font-size: 7px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    margin-right: 4px;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+
+  .tag-red { background: rgba(255,34,68,0.2); color: var(--red); border: 1px solid var(--red); }
+  .tag-orange { background: rgba(255,107,0,0.2); color: var(--orange); border: 1px solid var(--orange); }
+  .tag-green { background: rgba(0,255,136,0.15); color: var(--green); border: 1px solid var(--green); }
+  .tag-yellow { background: rgba(255,204,0,0.15); color: var(--yellow); border: 1px solid var(--yellow); }
+
+  /* ═══ CENTER — MAP ═══ */
+  .center-panel {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .map-container {
+    width: 100%;
+    height: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .map-header {
+    position: absolute;
+    top: 10px; left: 10px; right: 10px;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .map-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px var(--cyan);
+  }
+
+  .map-stats {
+    display: flex;
+    gap: 12px;
+  }
+
+  .map-stat {
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .map-stat-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    display: block;
+  }
+
+  .map-stat-label { color: #556; font-size: 7px; letter-spacing: 1px; }
+
+  /* SVG World Map */
+  #world-map {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0; left: 0;
+  }
+
+  /* FRIDAY voice interface */
+  .friday-voice {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    text-align: center;
+    width: 90%;
+  }
+
+  .friday-response {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 13px;
+    color: #fff;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid var(--cyan);
+    border-radius: 4px;
+    padding: 8px 16px;
+    margin-bottom: 10px;
+    min-height: 36px;
+    text-align: left;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 20px rgba(0,245,255,0.1);
+    line-height: 1.5;
+  }
+
+  .friday-response::before {
+    content: 'F.R.I.D.A.Y ▸ ';
+    color: var(--cyan);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    text-shadow: 0 0 8px var(--cyan);
+  }
+
+  /* Voice input area */
+  .voice-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 12px;
+  }
+
+  .mic-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(0,245,255,0.1);
+    border: 2px solid var(--cyan);
+    color: var(--cyan);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    position: relative;
+    box-shadow: 0 0 10px rgba(0,245,255,0.3);
+  }
+
+  .mic-btn:hover { background: rgba(0,245,255,0.2); transform: scale(1.05); }
+  .mic-btn.listening {
+    background: rgba(255,34,68,0.2);
+    border-color: var(--red);
+    color: var(--red);
+    box-shadow: 0 0 15px rgba(255,34,68,0.5);
+    animation: mic-pulse 1s infinite;
+  }
+
+  @keyframes mic-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex: 1;
+    height: 32px;
+  }
+
+  .wave-bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--cyan);
+    box-shadow: 0 0 4px var(--cyan);
+    transition: height 0.05s ease;
+  }
+
+  .voice-input-text {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  .voice-input-text::placeholder { color: #334; }
+
+  .send-btn {
+    background: transparent;
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    padding: 5px 12px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 8px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover { background: rgba(0,245,255,0.15); box-shadow: 0 0 10px rgba(0,245,255,0.3); }
+
+  /* ═══ RIGHT PANEL ═══ */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* News Feed */
+  .news-item {
+    display: flex;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .news-item:hover { background: rgba(0,245,255,0.03); }
+
+  .news-thumb {
+    width: 42px;
+    height: 32px;
+    background: rgba(0,245,255,0.08);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .news-content { flex: 1; min-width: 0; }
+
+  .news-source {
+    font-size: 7px;
+    color: var(--orange);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  .news-headline {
+    font-size: 9px;
+    color: #9bb;
+    line-height: 1.3;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .news-time { font-size: 7px; color: #445; margin-top: 2px; }
+
+  /* Market Data */
+  .market-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    align-items: center;
+  }
+
+  .market-name { font-size: 9px; color: #7a9; letter-spacing: 1px; }
+  .market-val { font-size: 10px; font-family: 'Orbitron', sans-serif; }
+  .market-change { font-size: 8px; }
+  .up { color: var(--green); text-shadow: 0 0 6px var(--green); }
+  .down { color: var(--red); text-shadow: 0 0 6px var(--red); }
+
+  /* ═══ BOTTOM ═══ */
+  .bottom-bar {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .metric-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--cyan), transparent);
+    animation: scan-line 3s linear infinite;
+  }
+
+  @keyframes scan-line {
+    0% { opacity: 0.3; transform: translateX(-100%); }
+    100% { opacity: 0.3; transform: translateX(100%); }
+  }
+
+  .metric-icon { font-size: 22px; opacity: 0.8; }
+
+  .metric-info { flex: 1; }
+  .metric-label { font-size: 8px; color: #556; letter-spacing: 2px; text-transform: uppercase; }
+  .metric-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    color: var(--cyan);
+    text-shadow: 0 0 12px var(--cyan);
+    line-height: 1.2;
+  }
+  .metric-sub { font-size: 8px; color: var(--green); text-shadow: 0 0 5px var(--green); }
+
+  /* Corner decorations */
+  .corner-tl, .corner-tr, .corner-bl, .corner-br {
+    position: absolute;
+    width: 12px; height: 12px;
+    z-index: 2;
+  }
+
+  .corner-tl { top: 4px; left: 4px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .corner-tr { top: 4px; right: 4px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+  .corner-bl { bottom: 4px; left: 4px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .corner-br { bottom: 4px; right: 4px; border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+
+  /* Glitch animation */
+  @keyframes glitch {
+    0%, 94%, 100% { transform: none; filter: none; }
+    95% { transform: skew(-1deg); filter: hue-rotate(90deg); }
+    96% { transform: skew(1deg) translateX(2px); }
+    97% { transform: none; }
+  }
+
+  .logo { animation: glitch 6s infinite; }
+
+  /* Boot screen */
+  #boot-screen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #000;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', sans-serif;
+    transition: opacity 0.5s ease;
+  }
+
+  .boot-logo {
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--cyan);
+    text-shadow: 0 0 40px var(--cyan), 0 0 80px var(--cyan);
+    letter-spacing: 16px;
+    margin-bottom: 8px;
+  }
+
+  .boot-sub {
+    font-size: 11px;
+    color: #446;
+    letter-spacing: 6px;
+    margin-bottom: 40px;
+  }
+
+  .boot-log {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--green);
+    text-align: left;
+    width: 400px;
+    max-width: 90vw;
+  }
+
+  .boot-log div { margin-bottom: 3px; opacity: 0; }
+  .boot-log div.show { opacity: 1; }
+
+  .boot-bar-outer {
+    width: 400px;
+    max-width: 90vw;
+    height: 3px;
+    background: rgba(0,245,255,0.1);
+    border-radius: 2px;
+    margin-top: 20px;
+    overflow: hidden;
+  }
+
+  .boot-bar-inner {
+    height: 100%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  .intel-scroll { overflow-y: auto; max-height: 140px; }
+  .thinking { display: inline-flex; gap: 3px; align-items: center; }
+  .thinking span { width: 5px; height: 5px; border-radius: 50%; background: var(--cyan); animation: think 1.2s infinite; }
+  .thinking span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes think { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+  .mic-ring { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--red); transform: translate(-50%, -50%) scale(1); opacity: 0; }
+  .mic-btn.listening .mic-ring { animation: ring-expand 1s infinite; }
+  @keyframes ring-expand { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; } 100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; } }
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot-screen">
+  <div class="boot-logo">F.R.I.D.A.Y</div>
+  <div class="boot-sub">FEMALE REPLACEMENT INTELLIGENT DIGITAL ASSISTANT YOUTH</div>
+  <div class="boot-log" id="boot-log"></div>
+  <div class="boot-bar-outer"><div class="boot-bar-inner" id="boot-bar"></div></div>
+</div>
+
+<!-- MAIN INTERFACE -->
+<div class="main-grid" id="main-ui" style="opacity:0; transition: opacity 0.5s;">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo">F.R.I.D.A.Y <span>◈</span></div>
+    <div class="header-center">
+      <div class="status-badge">● ONLINE</div>
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="threat-level">THREAT LEVEL: <span id="threat-txt" style="color:var(--orange)">ELEVATED</span></div>
+    </div>
+    <div style="font-size:9px; letter-spacing:2px; color:#446;">STARK INDUSTRIES — CLASSIFIED</div>
+  </header>
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel">
+      <div class="corner-tl"></div><div class="corner-tr"></div><div class="corner-bl"></div><div class="corner-br"></div>
+      <div class="panel-title">⬡ SYSTEM VITALS</div>
+      <div class="vital-row"><span class="vital-label">NEURAL CORE</span><span class="vital-value" id="cpu-val">94%</span></div>
+      <div class="bar-container"><div class="bar-fill" id="cpu-bar" style="width:94%"></div></div>
+      <div class="vital-row"><span class="vital-label">QUANTUM MEMORY</span><span class="vital-value" id="mem-val">71%</span></div>
+      <div class="bar-container"><div class="bar-fill" id="mem-bar" style="width:71%; background: linear-gradient(90deg, var(--orange), var(--yellow));"></div></div>
+      <div class="vital-row"><span class="vital-label">DATA PIPELINE</span><span class="vital-value" id="net-val">2.4 TB/s</span></div>
+      <div class="bar-container"><div class="bar-fill" id="net-bar" style="width:82%; background: linear-gradient(90deg, var(--green), var(--cyan));"></div></div>
+      <div class="vital-row"><span class="vital-label">ARC REACTOR</span><span class="vital-value" style="color:var(--green)">100%</span></div>
+      <div class="bar-container"><div class="bar-fill" style="width:100%; background: linear-gradient(90deg, var(--green), #00ffaa);"></div></div>
+    </div>
+
+    <div class="panel" style="flex:1;">
+      <div class="panel-title">⬡ INTEL FEED</div>
+      <div class="intel-scroll" id="intel-feed">
+        <div id="intel-inner"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">⬡ COORDINATES</div>
+      <div style="font-size:9px; color:#557; line-height: 2;">
+        <div>LAT <span style="color:var(--cyan); float:right">77.2090° E</span></div>
+        <div>ALT <span style="color:var(--cyan); float:right">216m</span></div>
+        <div>UPTIME <span style="color:var(--green); float:right" id="uptime">00:00:00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER MAP -->
+  <div class="center-panel">
+    <div class="map-container">
+      <div class="corner-tl"></div><div class="corner-tr"></div><div class="corner-bl"></div><div class="corner-br"></div>
+      <div class="map-header">
+        <div><div class="map-title">GLOBAL INTELLIGENCE MAP</div><div style="font-size:8px; color:#445; letter-spacing:2px;">REAL-TIME THREAT MONITORING</div></div>
+        <div class="map-stats">
+          <div class="map-stat"><span class="map-stat-val" style="color:var(--red)" id="active-threats">47</span><span class="map-stat-label">ACTIVE THREATS</span></div>
+          <div class="map-stat"><span class="map-stat-val" style="color:var(--yellow)" id="monitored">189</span><span class="map-stat-label">MONITORED</span></div>
+          <div class="map-stat"><span class="map-stat-val" style="color:var(--green)" id="neutralized">312</span><span class="map-stat-label">NEUTRALIZED</span></div>
+        </div>
+      </div>
+
+      <svg id="world-map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet">
+        <defs><filter id="glow"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <rect width="1000" height="500" fill="rgba(0,245,255,0.02)"/>
+        <path d="M 120,80 L 200,60 L 240,90 L 250,130 L 220,180 L 200,220 L 170,240 L 150,220 L 130,190 L 110,150 L 100,110 Z" fill="rgba(0,245,255,0.08)" stroke="rgba(0,245,255,0.4)" stroke-width="1"/>
+        <path d="M 130,130 L 220,120 L 240,160 L 220,200 L 170,210 L 140,190 L 120,165 Z" fill="rgba(0,245,255,0.15)" stroke="var(--cyan)" stroke-width="1.5"/>
+        <path d="M 200,250 L 230,240 L 250,270 L 260,330 L 240,390 L 210,400 L 190,370 L 180,320 L 185,270 Z" fill="rgba(0,245,255,0.06)" stroke="rgba(0,245,255,0.3)" stroke-width="1"/>
+        <path d="M 440,70 L 510,60 L 530,90 L 520,130 L 490,150 L 460,140 L 440,110 Z" fill="rgba(0,245,255,0.06)" stroke="rgba(0,245,255,0.25)" stroke-width="1"/>
+        <path d="M 530,60 L 760,50 L 800,80 L 780,120 L 700,140 L 600,130 L 550,110 L 530,85 Z" fill="rgba(255,34,68,0.18)" stroke="rgba(255,34,68,0.6)" stroke-width="1.5"/>
+        <path d="M 530,140 L 590,130 L 620,160 L 610,200 L 570,210 L 540,190 L 530,165 Z" fill="rgba(255,107,0,0.18)" stroke="rgba(255,107,0,0.6)" stroke-width="1.5"/>
+        <circle cx="650" cy="85" r="6" fill="var(--red)" opacity="0.9" filter="url(#glow)"><animate attributeName="r" values="6;12;6" dur="2s" repeatCount="indefinite"/></circle>
+        <circle cx="570" cy="170" r="5" fill="var(--orange)" opacity="0.9" filter="url(#glow)"><animate attributeName="r" values="5;10;5" dur="1.8s" repeatCount="indefinite"/></circle>
+        <circle cx="600" cy="185" r="4" fill="var(--red)" opacity="0.8"><animate attributeName="r" values="4;9;4" dur="1.5s" repeatCount="indefinite"/></circle>
+        <circle cx="800" cy="115" r="4" fill="var(--red)" opacity="0.8"><animate attributeName="r" values="4;8;4" dur="2.2s" repeatCount="indefinite"/></circle>
+        <circle cx="510" cy="100" r="4" fill="var(--orange)" opacity="0.7"><animate attributeName="r" values="3;8;3" dur="2.5s" repeatCount="indefinite"/></circle>
+        <text x="650" y="72" fill="rgba(255,34,68,0.8)" font-family="Share Tech Mono" font-size="8" text-anchor="middle">RUSSIA</text>
+        <text x="570" y="157" fill="rgba(255,107,0,0.8)" font-family="Share Tech Mono" font-size="8" text-anchor="middle">M.EAST</text>
+        <text x="180" y="165" fill="rgba(0,245,255,0.7)" font-family="Share Tech Mono" font-size="8" text-anchor="middle">U.S.A</text>
+      </svg>
+
+      <div class="friday-voice">
+        <div class="friday-response" id="friday-response">All systems operational. Global surveillance active. 189 zones monitored. Standing by for your command.</div>
+        <div class="voice-area">
+          <button class="mic-btn" id="mic-btn"><span>🎤</span><div class="mic-ring"></div></button>
+          <div class="waveform" id="waveform"></div>
+          <input type="text" class="voice-input-text" id="voice-input" placeholder="Type or speak your command..." onkeypress="handleKey(event)"/>
+          <button class="send-btn" onclick="sendCommand()">SEND ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel" style="flex:1;"><div class="panel-title">⬡ LIVE INTEL BROADCAST</div><div id="news-feed" style="overflow-y:auto; max-height:200px;"></div></div>
+    <div class="panel"><div class="panel-title">⬡ MARKET INTELLIGENCE</div><div id="market-data"></div></div>
+    <div class="panel"><div class="panel-title">⬡ THREAT TREND — 24H</div><canvas id="threat-chart" width="230" height="60" class="spark-canvas"></canvas></div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div class="bottom-bar">
+    <div class="metric-card"><div class="metric-icon">🛰️</div><div class="metric-info"><div class="metric-label">SATELLITES ONLINE</div><div class="metric-value" id="sat-count">247</div><div class="metric-sub">↑ 3 NEW UPLINKS</div></div></div>
+    <div class="metric-card"><div class="metric-icon">⚡</div><div class="metric-info"><div class="metric-label">COMMANDS TODAY</div><div class="metric-value" id="cmd-count">1,847</div><div class="metric-sub">AVG 2.1s RESPONSE</div></div></div>
+    <div class="metric-card"><div class="metric-icon">🌐</div><div class="metric-info"><div class="metric-label">DATA INTERCEPTED</div><div class="metric-value">8.4 PB</div><div class="metric-sub">LAST 24 HOURS</div></div></div>
+    <div class="metric-card"><div class="metric-icon">🤖</div><div class="metric-info"><div class="metric-label">AI CONFIDENCE</div><div class="metric-value" style="color:var(--green)">99.7%</div><div class="metric-sub" style="color:var(--green)">◈ OPTIMAL</div></div></div>
+  </div>
+</div>
+
+<script>
+// ═══ BOOT SEQUENCE ═══
+const bootMessages = [
+  '> Initializing F.R.I.D.A.Y v7.3.1...',
+  '> Loading neural network weights... [OK]',
+  '> Connecting to Stark satellite array... [OK]',
+  '> Establishing encrypted channels... [OK]',
+  '> Loading geopolitical database... [OK]',
+  '> Calibrating voice recognition... [OK]',
+  '> Launching threat assessment module... [OK]',
+  '> All systems nominal. Welcome back.',
+];
+
+let bootEl = document.getElementById('boot-log');
+let bootBar = document.getElementById('boot-bar');
+let msgIndex = 0;
+
+function showNextBoot() {
+  if (msgIndex < bootMessages.length) {
+    let div = document.createElement('div');
+    div.textContent = bootMessages[msgIndex];
+    div.className = 'show';
+    bootEl.appendChild(div);
+    msgIndex++;
+    let pct = (msgIndex / bootMessages.length) * 100;
+    bootBar.style.width = pct + '%';
+    setTimeout(showNextBoot, 300 + Math.random() * 200);
+  } else {
+    setTimeout(() => {
+      document.getElementById('boot-screen').style.opacity = '0';
+      document.getElementById('main-ui').style.opacity = '1';
+      setTimeout(() => { document.getElementById('boot-screen').style.display = 'none'; initAll(); }, 600);
+    }, 400);
+  }
+}
+setTimeout(showNextBoot, 400);
+
+// ═══ UTILS ═══
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function updateClock() { document.getElementById('clock').textContent = new Date().toTimeString().split(' ')[0]; }
+setInterval(updateClock, 1000);
+updateClock();
+
+let uptimeSeconds = 0;
+function updateUptime() { uptimeSeconds++; let h=String(Math.floor(uptimeSeconds/3600)).padStart(2,'0'), m=String(Math.floor((uptimeSeconds%3600)/60)).padStart(2,'0'), s=String(uptimeSeconds%60).padStart(2,'0'); document.getElementById('uptime').textContent = `${h}:${m}:${s}`; }
+setInterval(updateUptime, 1000);
+
+// ═══ WAVEFORM ═══
+function buildWaveform() {
+  let wf = document.getElementById('waveform');
+  wf.innerHTML = '';
+  for (let i = 0; i < 28; i++) {
+    let bar = document.createElement('div');
+    bar.className = 'wave-bar';
+    bar.style.height = '4px';
+    wf.appendChild(bar);
+  }
+}
+
+let listening = false;
+let waveInterval = null;
+let activeRecognition = null;
+
+function stopRecognition() {
+  if (activeRecognition) {
+    try { activeRecognition.stop(); } catch(e) {}
+    activeRecognition = null;
+  }
+}
+
+function startSpeechRecognition() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    showFridayResponse("Voice module not supported. Please type your command.");
+    toggleListening(false);
+    return;
+  }
+  stopRecognition();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = new SR();
+  activeRecognition = recognition;
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+  recognition.onresult = (event) => {
+    let transcript = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+    document.getElementById('voice-input').value = transcript;
+  };
+  recognition.onend = () => {
+    let val = document.getElementById('voice-input').value.trim();
+    if (val) processCommand(val);
+    document.getElementById('voice-input').value = '';
+    if (listening) toggleListening(false);
+    activeRecognition = null;
+  };
+  recognition.onerror = () => { showFridayResponse("Voice input failed. Please type."); if(listening) toggleListening(false); activeRecognition = null; };
+  recognition.start();
+}
+
+function toggleListening(state) {
+  if (state === undefined) state = !listening;
+  listening = state;
+  let btn = document.getElementById('mic-btn');
+  let bars = document.querySelectorAll('.wave-bar');
+  if (listening) {
+    btn.classList.add('listening');
+    bars.forEach(b => { b.style.animation = 'wave-anim 0.5s ease-in-out infinite alternate'; });
+    startSpeechRecognition();
+  } else {
+    btn.classList.remove('listening');
+    bars.forEach(b => { b.style.animation = 'none'; b.style.height = '4px'; });
+    stopRecognition();
+  }
+}
+setInterval(() => { if(listening) document.querySelectorAll('.wave-bar').forEach(bar => { bar.style.height = (4 + Math.random() * 24) + 'px'; }); }, 100);
+
+// ═══ LOCAL AI RESPONSE (NO API KEY NEEDED) ═══
+async function callFridayAI(userMsg) {
+  const lower = userMsg.toLowerCase();
+  const threats = Math.floor(42 + Math.random() * 12);
+  const markets = { oil: '+4.2%', spx: '-0.8%' };
+  if (lower.includes('threat') || lower.includes('risk')) return `Current threat assessment: ELEVATED. ${threats} active threat vectors across Europe, Middle East, and Pacific. Recommend heightened surveillance.`;
+  if (lower.includes('market') || lower.includes('stock') || lower.includes('oil')) return `Commodity markets volatile: WTI crude +4.2%, S&P 500 futures -0.8%. Defense sector up 2.1% amid geopolitical tensions.`;
+  if (lower.includes('weather') || lower.includes('storm')) return `No severe weather anomalies detected. Satellite imagery shows clear conditions over primary AO.`;
+  if (lower.includes('russia') || lower.includes('moscow')) return `Eastern European threat cluster: unusual electronic warfare signatures near Kaliningrad. NATO assets repositioning.`;
+  if (lower.includes('china') || lower.includes('beijing') || lower.includes('taiwan')) return `Pacific theater: PLA Navy activity increased 23% in South China Sea. Monitoring 24/7 via synthetic aperture radar.`;
+  if (lower.includes('hormuz') || lower.includes('iran')) return `Strait of Hormuz: naval minesweeping operations detected. Insurance rates for tankers increased 340%. Stark Industries recommends alternative routing.`;
+  if (lower.includes('north korea') || lower.includes('icbm')) return `ICBM facility at Sohae shows fueling activity. Satellite overflight scheduled in 47 minutes. Alert level remains elevated.`;
+  if (lower.includes('hello') || lower.includes('hi') || lower.includes('hey')) return `Greetings. Neural pathways active. How can I assist your global intelligence needs today?`;
+  if (lower.includes('status') || lower.includes('report')) return `All systems nominal. 247 satellites online. 189 monitored zones. Neural core at 94%. Threat level elevated. Standing by.`;
+  return `Acknowledged. Processing "${userMsg.substring(0, 50)}". Cross-referencing intelligence databases. I recommend initiating standard protocol. Current global risk index: 7.4/10.`;
+}
+
+// ═══ COMMAND HANDLER ═══
+let cmdCounter = 1847;
+function addCommandCount() { cmdCounter++; document.getElementById('cmd-count').textContent = cmdCounter.toLocaleString(); }
+
+function showFridayResponse(text) { document.getElementById('friday-response').innerHTML = text; }
+function speakResponse(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  let clean = text.replace(/<[^>]+>/g, '');
+  let utterance = new SpeechSynthesisUtterance(clean);
+  utterance.rate = 0.95;
+  utterance.pitch = 1.15;
+  let voices = speechSynthesis.getVoices();
+  let female = voices.find(v => /female|samantha|victoria|google uk female/i.test(v.name));
+  if (female) utterance.voice = female;
+  speechSynthesis.speak(utterance);
+}
+
+async function processCommand(cmd) {
+  showFridayResponse('<span class="thinking"><span></span><span></span><span></span></span>');
+  await sleep(600 + Math.random() * 400);
+  let response = await callFridayAI(cmd);
+  showFridayResponse(response);
+  speakResponse(response);
+  addCommandCount();
+}
+
+function sendCommand() {
+  let input = document.getElementById('voice-input').value.trim();
+  if (!input) return;
+  processCommand(input);
+  document.getElementById('voice-input').value = '';
+}
+function handleKey(e) { if (e.key === 'Enter') sendCommand(); }
+document.getElementById('mic-btn').onclick = () => toggleListening();
+
+// ═══ DATA FEEDS ═══
+const intelItems = [
+  { tag: 'CRITICAL', cls: 'tag-red', text: 'Naval buildup detected — Strait of Hormuz. 3 carrier groups converging.' },
+  { tag: 'HIGH', cls: 'tag-red', text: 'Encrypted comms surge from Moscow — pattern matches pre-operation signatures.' },
+  { tag: 'MEDIUM', cls: 'tag-orange', text: 'Cyber intrusion attempt on Eastern European power grid — traced to APT29.' },
+  { tag: 'HIGH', cls: 'tag-red', text: 'North Korean ICBM prep activity — satellite imagery confirms fueling.' },
+  { tag: 'INFO', cls: 'tag-green', text: 'G7 emergency economic coordination call scheduled — diplomatic intercept.' },
+  { tag: 'MEDIUM', cls: 'tag-orange', text: 'Taiwan Strait — PLA Navy exercises approaching historic intensity.' },
+  { tag: 'LOW', cls: 'tag-yellow', text: 'India-Pakistan border: Unusual troop rotations in Kashmir region.' },
+  { tag: 'HIGH', cls: 'tag-red', text: 'Financial warfare detected: Coordinated short selling in energy futures.' },
+];
+function buildIntelFeed() {
+  let inner = document.getElementById('intel-inner');
+  inner.innerHTML = '';
+  [...intelItems, ...intelItems].forEach(item => {
+    let div = document.createElement('div');
+    div.className = 'intel-item';
+    div.innerHTML = `<span class="intel-tag ${item.cls}">${item.tag}</span>${item.text}`;
+    inner.appendChild(div);
+  });
+}
+const newsItems = [
+  { source: 'BLOOMBERG', emoji: '📊', headline: 'Oil prices surge 4.2% as Hormuz tensions escalate', time: '2 min ago' },
+  { source: 'REUTERS', emoji: '🌐', headline: 'Emergency UN Security Council session called — live', time: '5 min ago' },
+  { source: 'AP', emoji: '⚡', headline: 'NATO activates rapid response units along eastern flank', time: '11 min ago' },
+  { source: 'WSJ', emoji: '💰', headline: 'Defense stocks reach all-time high amid geopolitical tensions', time: '18 min ago' },
+];
+function buildNewsFeed() {
+  let feed = document.getElementById('news-feed');
+  feed.innerHTML = '';
+  newsItems.forEach(item => {
+    let div = document.createElement('div');
+    div.className = 'news-item';
+    div.innerHTML = `<div class="news-thumb">${item.emoji}</div><div class="news-content"><div class="news-source">${item.source}</div><div class="news-headline">${item.headline}</div><div class="news-time">${item.time}</div></div>`;
+    feed.appendChild(div);
+  });
+}
+const markets = [{ name: 'CRUDE OIL', val: '94.72', change: '+4.2%', dir: 'up' },{ name: 'GOLD', val: '2,847', change: '+1.1%', dir: 'up' },{ name: 'S&P 500', val: '5,124', change: '-0.8%', dir: 'down' },{ name: 'BTC/USD', val: '67,420', change: '+2.3%', dir: 'up' }];
+function buildMarkets() {
+  let el = document.getElementById('market-data');
+  el.innerHTML = '';
+  markets.forEach(m => { let div = document.createElement('div'); div.className = 'market-row'; div.innerHTML = `<span class="market-name">${m.name}</span><span class="market-val ${m.dir}">${m.val}</span><span class="market-change ${m.dir}">${m.change}</span>`; el.appendChild(div); });
+}
+function drawThreatChart() {
+  let canvas = document.getElementById('threat-chart');
+  let ctx = canvas.getContext('2d');
+  let data = [23, 31, 28, 45, 41, 52, 48, 61, 55, 67, 58, 72, 65, 78, 71, 82, 76, 89, 83, 91, 85, 94, 88, 97];
+  let w = canvas.width, h = canvas.height, max = Math.max(...data), min = Math.min(...data), step = w / (data.length - 1);
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(0,245,255,0.06)';
+  for(let i=0;i<4;i++){ let y=(h/3)*i; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  let grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,'rgba(255,34,68,0.3)'); grad.addColorStop(1,'rgba(255,34,68,0)');
+  ctx.fillStyle=grad; ctx.beginPath(); ctx.moveTo(0,h);
+  data.forEach((d,i)=>{ let x=i*step, y=h-((d-min)/(max-min))*(h-8)-4; if(i===0) ctx.lineTo(x,y); else ctx.lineTo(x,y); });
+  ctx.lineTo(w,h); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(255,34,68,0.9)'; ctx.lineWidth=1.5; ctx.beginPath();
+  data.forEach((d,i)=>{ let x=i*step, y=h-((d-min)/(max-min))*(h-8)-4; if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke();
+  let lastX=(data.length-1)*step, lastY=h-((data[data.length-1]-min)/(max-min))*(h-8)-4;
+  ctx.beginPath(); ctx.arc(lastX,lastY,3,0,Math.PI*2); ctx.fillStyle='var(--red)'; ctx.fill();
+}
+function animateVitals() {
+  let cpu = 85 + Math.random() * 12, mem = 68 + Math.random() * 14;
+  document.getElementById('cpu-val').textContent = cpu.toFixed(0)+'%'; document.getElementById('cpu-bar').style.width=cpu+'%';
+  document.getElementById('mem-val').textContent=mem.toFixed(0)+'%'; document.getElementById('mem-bar').style.width=mem+'%';
+  document.getElementById('net-val').textContent=(2.1+Math.random()*0.9).toFixed(1)+' TB/s';
+}
+function animateThreats() { document.getElementById('active-threats').textContent = 44 + Math.floor(Math.random() * 10); }
+
+function initAll() {
+  buildWaveform();
+  buildIntelFeed();
+  buildNewsFeed();
+  buildMarkets();
+  drawThreatChart();
+  setInterval(animateVitals, 3500);
+  setInterval(animateThreats, 6000);
+  setInterval(() => drawThreatChart(), 12000);
+  setTimeout(() => {
+    showFridayResponse("Good day. I am F.R.I.D.A.Y — Full-Range Intelligent Digital Assistant. Global surveillance active across 189 zones. Threat level ELEVATED. How may I assist?");
+    speakResponse("Good day. I am FRIDAY, your intelligent digital assistant. Global surveillance active. Threat level elevated. How may I assist?");
+  }, 1000);
+  if ('speechSynthesis' in window) speechSynthesis.getVoices();
+}
+</script>
+</body>
+</html>
